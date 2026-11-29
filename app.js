@@ -811,23 +811,10 @@ function renderCorr() {
   $('#corrInfo').innerHTML = `<b class="${nO ? 'err' : 'saved'}" style="font-size:13px">${nO} nog aan te passen in Exact</b> · <span class="saved" style="font-size:13px">${nD} aangepast</span>`;
   $('#tCorr').innerHTML = L.length ? `<thead><tr><th>Status</th><th>Kostenpost</th><th>Wat</th><th>Was (Exact)</th><th>Wordt</th><th>Reden</th><th>Door</th></tr></thead><tbody>${L.map(x => corrRow(x, false)).join('')}</tbody>` : `<tbody><tr><td class="empty">${f === 'open' ? 'Geen open correcties. ✓' : 'Geen correcties.'}</td></tr></tbody>`;
   $('#tCorr').onchange = corrChange;
-  const old = oldDirect(), bo = $('#corrOld');
-  if (bo) { bo.hidden = !canWrite || !old.length; bo.textContent = `🚩 ${old.length} oude wijziging(en) doorgeven`; }
 }
-// Exact-lijnen die vóór de correctielijst al op 'Rechtstreeks' gezet waren (en dus nooit rood werden)
-const defKey = cat => cat === 'Gas / verwarming' ? KEYS[1] : cat === 'Elektriciteit eigen meter' || cat === 'Huur / huurvermindering' ? KEYS[3] : KDEF;
-const oldDirect = () => COSTS.filter(c => c.src === 'Exact' && c.key === KEYS[3] && defKey(c.cat) !== KEYS[3] && !corrOf(c, ['key', 'manual']).length);
 function bindCorr() {
   if (bindCorr.done || !$('#corrF')) return; bindCorr.done = true;
   $('#corrF').onchange = renderCorr;
-  $('#corrOld').onclick = async () => {
-    const L = oldDirect(); if (!L.length) return; const cnt = {};
-    L.forEach(c => { cnt[c.org || '?'] = (cnt[c.org || '?'] || 0) + 1; });
-    if (!confirm(`${L.length} lijn(en) staan op 'Rechtstreeks' maar werden nooit doorgegeven aan de boekhouder:\n\n${Object.entries(cnt).map(([o, n]) => '• ' + o + ': ' + n).join('\n')}\n\nAlle lijnen rood markeren als correctie voor de boekhouding?`)) return;
-    const kv = o => (o.key || KDEF) + (o.key === KEYS[3] && o.org ? ': ' + o.org : '');
-    for (const c of L) await logCorr(c, 'key', kv({ key: defKey(c.cat) }), kv(c));
-    renderAfr(); setStatus('live', L.length + ' oude wijziging(en) doorgegeven aan de boekhouder · ' + nowTxt().slice(11));
-  };
   $('#corrCsv').onclick = () => exportCsv('Lakenhuis_correcties_boekhouding_' + ymd(new Date()) + '.csv', ['status', 'kostenpost', 'boekstuk', 'wat', 'was (Exact)', 'wordt', 'reden', 'door', 'datum', 'aangepast in Exact door', 'aangepast op'],
     CORR.slice().sort((a, b) => (a.done - b.done) || String(a.at).localeCompare(String(b.at))).map(x => [x.done ? 'aangepast in Exact' : 'nog aanpassen', x.desc, x.entry, CF[x.field] || x.field, cfv(x.field, x.old), cfv(x.field, x.new), x.reason, x.who, x.at, x.doneBy, x.doneAt]));
   $('#corrPdf').onclick = () => {
