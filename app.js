@@ -996,14 +996,17 @@ function parseExact(text) {
   const dates = lines.map(l => l.date).sort();
   return { lines, costs, vos, info, from: dates[0], to: dates[dates.length - 1], cc: [...new Set(lines.map(l => l.cc).filter(Boolean))] };
 }
+// boekhouder heeft gecorrigeerd: lijn staat niet meer op HUURPAT (→ eigenaarskost) of is weg uit Exact → uit de afrekening, correctie automatisch groen
+const isHp = s => /^huurpat$/i.test(String(s || '').trim());
+const hasOpenCorr = o => CORR.some(x => x.cid === String(o._id) && !x.done);
 function diffImport(P) {
-  const R = { cAdd: [], cIgn: [], cSame: [], cChg: [], cDel: [], vAdd: [], vSame: [], vChg: [], vDel: [] };
+  const R = { cAdd: [], cIgn: [], cSame: [], cChg: [], cDel: [], cOwn: [], vAdd: [], vSame: [], vChg: [], vDel: [] };
   const inR = d => d && d >= P.from && d <= P.to;
   const ec = new Map(COSTS.filter(c => c.uid).map(c => [c.uid, c])), seenC = new Set();
   for (const c of P.costs) { seenC.add(c.uid); const o = ec.get(c.uid);
-    if (!o && IGN.has(ignKey(c.uid))) R.cIgn.push(c); else if (!o) R.cAdd.push(c); else if (Math.abs((Number(o.amount) || 0) - c.amount) > 0.004 || ((o.desc || '') !== c.desc && !CORR.some(x => x.cid === String(o._id) && x.field === 'desc')) || (o.supplier || '') !== c.supplier || (o.vat === '' || o.vat == null) && c.vat) R.cChg.push({ n: c, o, on: true }); else R.cSame.push(c); }
+    if (!o && IGN.has(ignKey(c.uid))) R.cIgn.push(c); else if (!o) R.cAdd.push(c); else if (isHp(o.cu) && c.cu && !isHp(c.cu)) R.cOwn.push({ n: c, o, on: true }); else if (Math.abs((Number(o.amount) || 0) - c.amount) > 0.004 || ((o.desc || '') !== c.desc && !CORR.some(x => x.cid === String(o._id) && x.field === 'desc')) || (o.supplier || '') !== c.supplier || (o.vat === '' || o.vat == null) && c.vat) R.cChg.push({ n: c, o, on: true }); else R.cSame.push(c); }
   // enkel als het bestand zelf kostenlijnen bevat; nooit standaard aangevinkt (gebruiker beslist)
-  if (P.costs.length) for (const o of COSTS) if (o.src === 'Exact' && o.uid && !seenC.has(o.uid) && inR(o.bdate)) R.cDel.push({ o, on: false });
+  if (P.costs.length) for (const o of COSTS) if (o.src === 'Exact' && o.uid && !seenC.has(o.uid) && inR(o.bdate)) R.cDel.push({ o, on: hasOpenCorr(o) });
   const ev = new Map(VOS.filter(v => v.uid).map(v => [v.uid, v])), seenV = new Set();
   for (const v of P.vos) { seenV.add(v.uid); const o = ev.get(v.uid);
     if (!o) R.vAdd.push(v); else if (Math.abs((Number(o.amount) || 0) - v.amount) > 0.004 || (o.desc || '') !== v.desc) R.vChg.push({ n: v, o, on: true }); else R.vSame.push(v); }
@@ -1059,7 +1062,8 @@ function renderImport() {
     ${impChecks(P, R)}
     ${unmapped.length ? `<div class="imp-map"><b class="imp-warn">Koppel deze huurders aan een organisatie:</b>${unmapped.map(n => `<label>${esc(n)} → <select class="imap" data-n="${esc(n)}"><option value="">– kies –</option>${opt(orgNames, '')}</select></label>`).join('')}</div>` : ''}
     ${R.cChg.length ? `<h3>Gewijzigd in Exact (${R.cChg.length})</h3><div class="tscroll"><table class="imp-t"><thead><tr><th>Bijwerken</th><th>Boekstuk</th><th>Omschrijving</th><th class="num">Oud</th><th class="num">Nieuw</th></tr></thead><tbody>${R.cChg.map((x, i) => `<tr class="chg" data-i="${i}" data-k="cChg"><td><input type="checkbox" class="ion" ${x.on ? 'checked' : ''}></td><td class="mono">${esc(x.n.entry)}</td><td class="wrap">${esc(x.o.desc)}${x.o.desc !== x.n.desc ? '<br>→ ' + esc(x.n.desc) : ''}</td><td class="num mono">${eur2(Number(x.o.amount) || 0)}</td><td class="num mono">${eur2(x.n.amount)}</td></tr>`).join('')}</tbody></table></div><p class="empty" style="font-size:12px">Bij bijwerken veranderen enkel bedrag, omschrijving, leverancier en grootboek. Jouw categorie, sleutel en periode blijven.</p>` : ''}
-    ${R.cDel.length ? `<h3>Niet meer in Exact (${R.cDel.length})</h3><div class="tscroll"><table class="imp-t"><thead><tr><th>Verwijderen</th><th>Boekstuk</th><th>Omschrijving</th><th class="num">Bedrag</th></tr></thead><tbody>${R.cDel.map((x, i) => `<tr class="del" data-i="${i}" data-k="cDel"><td><input type="checkbox" class="ion" ${x.on ? 'checked' : ''}></td><td class="mono">${esc(x.o.entry)}</td><td class="wrap">${esc(x.o.desc)}</td><td class="num mono">${eur2(Number(x.o.amount) || 0)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${R.cOwn.length ? `<h3>Gecorrigeerd door de boekhouder – nu eigenaarskost (${R.cOwn.length})</h3><div class="tscroll"><table class="imp-t"><thead><tr><th>Uit afrekening</th><th>Boekstuk</th><th>Omschrijving</th><th class="num">Bedrag</th><th>Correctie</th></tr></thead><tbody>${R.cOwn.map((x, i) => `<tr class="del" data-i="${i}" data-k="cOwn"><td><input type="checkbox" class="ion" ${x.on ? 'checked' : ''}></td><td class="mono">${esc(x.o.entry)}</td><td class="wrap">${esc(x.o.desc)}<br><span class="empty" style="font-size:11px">kostendrager in Exact: ${esc(x.o.cu || '–')} → ${esc(x.n.cu)}</span></td><td class="num mono">${eur2(Number(x.o.amount) || 0)}</td><td>${hasOpenCorr(x.o) ? '<b class="saved">rood → groen</b>' : '–'}</td></tr>`).join('')}</tbody></table></div><p class="empty" style="font-size:12px">Deze lijnen staan in Exact niet meer op HUURPAT. Ze gaan uit de afrekening; een open correctie wordt automatisch "Aangepast in Exact" (groen).</p>` : ''}
+    ${R.cDel.length ? `<h3>Niet meer in Exact (${R.cDel.length})</h3><div class="tscroll"><table class="imp-t"><thead><tr><th>Verwijderen</th><th>Boekstuk</th><th>Omschrijving</th><th class="num">Bedrag</th></tr></thead><tbody>${R.cDel.map((x, i) => `<tr class="del" data-i="${i}" data-k="cDel"><td><input type="checkbox" class="ion" ${x.on ? 'checked' : ''}></td><td class="mono">${esc(x.o.entry)}</td><td class="wrap">${esc(x.o.desc)}${hasOpenCorr(x.o) ? '<br><b class="saved" style="font-size:11px">gecorrigeerd door de boekhouder → correctie wordt groen</b>' : ''}</td><td class="num mono">${eur2(Number(x.o.amount) || 0)}</td></tr>`).join('')}</tbody></table></div>` : ''}
     ${R.cAdd.length ? `<h3>Nieuwe huurderslasten (${R.cAdd.filter(c => !c.hid).length}) <span class="empty" style="font-size:12px;font-weight:400">– controleer categorie, sleutel en periode; vinkje uit = niet importeren</span></h3>
       <div class="tscroll imp-scroll"><table class="imp-t"><thead><tr><th></th><th>Boekdatum / stuk</th><th>Omschrijving</th><th class="num">Bedrag</th><th>Categorie</th><th>Sleutel</th><th>Periode</th></tr></thead><tbody>${R.cAdd.map((c, i) => c.hid ? '' : cRow(c, i, 'cAdd')).join('') || '<tr><td colspan="7" class="empty">Geen nieuwe huurderslasten.</td></tr>'}</tbody></table></div>
       ${R.cAdd.some(c => c.hid) ? `<details class="imp-hid" style="margin-top:8px"><summary><b>${R.cAdd.filter(c => c.hid).length} eigenaarskosten / lijnen zonder HUURPAT</b> (${eur2(sum(R.cAdd.filter(c => c.hid)))}) – verborgen, niet in afrekening. <span class="empty">Klik om te tonen; vink aan om toch mee te nemen.</span></summary>
@@ -1069,7 +1073,7 @@ function renderImport() {
     ${infoRows ? `<details style="margin-top:10px"><summary>Niet geïmporteerd (ter info): huur, vorige afrekening, balansrekeningen</summary><ul class="mini" style="margin-top:6px">${infoRows}</ul></details>` : ''}
     <div class="btns" style="margin-top:12px"><button class="btn primary" id="impGo">Opslaan in SharePoint</button><button class="btn" id="impX">Annuleren</button><span id="impMsg"></span></div>
   </div>`;
-  const arr = k => k === 'cAdd' ? R.cAdd : k === 'cChg' ? R.cChg : R.cDel;
+  const arr = k => k === 'cAdd' ? R.cAdd : k === 'cChg' ? R.cChg : k === 'cOwn' ? R.cOwn : R.cDel;
   box.onchange = e => {
     const t = e.target;
     if (t.classList.contains('imap')) { if (t.value) { ORGMAP[t.dataset.n] = t.value; try { localStorage.setItem('lk.orgmap', JSON.stringify(ORGMAP)); } catch (er) {} [...P.vos].forEach(v => { if (v.rel === t.dataset.n) v.org = t.value; }); renderImport(); } return; }
@@ -1096,6 +1100,9 @@ async function saveImport() {
   for (const c of R.cAdd) if (c.on) { const o = { ...c }; delete o.on; delete o.psrc; delete o.warn; delete o.learned; delete o.vsrc; delete o.hid; if (o.key !== KEYS[3]) o.org = ''; ops.push({ kind: 'costs', op: 'add', obj: o }); }
   for (const x of R.cChg) if (x.on) ops.push({ kind: 'costs', op: 'upd', obj: { _id: x.o._id, vat: (x.o.vat === '' || x.o.vat == null) ? x.n.vat : Number(x.o.vat), amount: x.n.amount, desc: CORR.some(y => y.cid === String(x.o._id) && y.field === 'desc') ? x.o.desc : x.n.desc, supplier: x.n.supplier, gl: x.n.gl, entry: x.n.entry, bdate: x.n.bdate } });
   for (const x of R.cDel) if (x.on) ops.push({ kind: 'costs', op: 'del', obj: { _id: x.o._id } });
+  for (const x of R.cOwn) if (x.on) ops.push({ kind: 'costs', op: 'del', obj: { _id: x.o._id } });
+  const fixed = [...R.cDel, ...R.cOwn].filter(x => x.on).map(x => String(x.o._id)), stamp0 = nowTxt();
+  for (const y of CORR) if (!y.done && fixed.includes(y.cid)) ops.push({ kind: 'corr', op: 'upd', obj: { _id: y._id, done: true, doneBy: 'Automatisch bij import Exact', doneAt: stamp0 } });
   for (const v of R.vAdd) ops.push({ kind: 'vo', op: 'add', obj: v });
   for (const x of R.vChg) if (x.on) ops.push({ kind: 'vo', op: 'upd', obj: { _id: x.o._id, amount: x.n.amount, desc: x.n.desc, org: x.n.org, date: x.n.date } });
   for (const x of R.vDel) if (x.on) ops.push({ kind: 'vo', op: 'del', obj: { _id: x.o._id } });
@@ -1107,9 +1114,9 @@ async function saveImport() {
     let note = '';
     try { await LK.uploadFile(`${window.LK_CONFIG.importFolder}/${stamp}_${file.name}`, file); note = 'Bestand: ' + window.LK_CONFIG.importFolder + '/' + stamp + '_' + file.name; } catch (er) { note = 'Bestand niet bewaard: ' + er.message; }
     const n = k => ops.filter(o => o.op === k).length;
-    try { await LK.save('imp', { file: file.name, at: new Date().toLocaleString('nl-BE'), from: P.from, to: P.to, lines: P.lines.length, added: n('add'), changed: n('upd'), removed: n('del'), who: $('#who').textContent, note }); } catch (er) { note += ' · log niet bewaard: ' + er.message; }
+    try { await LK.save('imp', { file: file.name, at: new Date().toLocaleString('nl-BE'), from: P.from, to: P.to, lines: P.lines.length, added: n('add'), changed: ops.filter(o => o.op === 'upd' && o.kind === 'costs').length, removed: n('del'), who: $('#who').textContent, note }); } catch (er) { note += ' · log niet bewaard: ' + er.message; }
     if (Object.keys(IMP.learned || {}).length) { for (const { c, ch } of Object.values(IMP.learned)) learn(c, ch); await saveRules(); }
-    { let chg = false; for (const c of R.cAdd) { const k = ignKey(c.uid); if (!k) continue; if (c.on === false && !IGN.has(k)) { IGN.add(k); chg = true; } else if (c.on !== false && IGN.delete(k)) chg = true; }
+    { let chg = false; for (const x of R.cOwn) { const k = ignKey(x.o.uid); if (x.on && k && !IGN.has(k)) { IGN.add(k); chg = true; } } for (const c of R.cAdd) { const k = ignKey(c.uid); if (!k) continue; if (c.on === false && !IGN.has(k)) { IGN.add(k); chg = true; } else if (c.on !== false && IGN.delete(k)) chg = true; }
       if (chg) { const o = { key: 'genegeerd', rules: JSON.stringify([...IGN]) }; if (IGN_ID) o._id = IGN_ID; try { await LK.save('settings', o); IGN_ID = o._id; } catch (er) { note += ' · niet-opgenomen lijnen niet onthouden: ' + er.message; } } }
     await reload(); IMP = null; renderAll(true);
     setStatus('live', `Import klaar: ${n('add')} nieuw · ${n('upd')} bijgewerkt · ${n('del')} verwijderd`);
