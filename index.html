@@ -288,7 +288,7 @@ tr.c-open td { background: #fdecea } tr.c-done td { background: #e7f5ec }
   <div class="orgnew" id="afrNew"></div>
   <div class="tscroll"><table id="tAfr"></table></div>
   <div class="tablebar" style="margin-top:18px"><h3 style="margin:0">Correcties voor de boekhouding</h3>
-    <select id="corrF" aria-label="Filter correcties"><option value="open">Nog aan te passen (rood)</option><option value="klaar">Aangepast in Exact (groen)</option><option value="alle">Alle</option></select>
+    <select id="corrF" aria-label="Filter correcties"><option value="open">Nog aan te passen (rood)</option><option value="klaar">Aangepast in Exact (groen)</option><option value="alle">Alle</option></select><button class="btn" id="corrOld" hidden title="Lijnen die al op 'Rechtstreeks' stonden voordat de correctielijst bestond, alsnog doorgeven aan de boekhouder"></button>
     <button class="btn" id="corrPdf">PDF voor de boekhouder</button><button class="btn" id="corrCsv">Exporteer (CSV)</button><span id="corrInfo"></span></div>
   <p class="empty" style="font-size:12px;margin:0 0 6px">Elke wijziging aan een lijn uit Exact (categorie, periode, btw, sleutel, organisatie, verwijderen) komt hier automatisch. Schrijf de reden erbij. De boekhouder past het aan in Exact en vinkt "Aangepast in Exact" aan: rood wordt groen.</p>
   <div class="tscroll"><table id="tCorr"></table></div>
@@ -336,6 +336,6 @@ tr.c-open td { background: #fdecea } tr.c-done td { background: #e7f5ec }
 <script src="config.js?v=41"></script>
 <script src="graph.js?v=46"></script>
 <script src="chart.js?v=1"></script>
-<script src="app.js?v=53"></script>
+<script src="app.js?v=54"></script>
 </body>
 </html>
