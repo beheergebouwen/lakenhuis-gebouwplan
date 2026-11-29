@@ -540,12 +540,15 @@ function presentShares(A, B, equal, noOvm) {
   return (PSC[ck] = out);   // som = aantal dagen
 }
 // Ista-verdeling binnen [A, B] met de meterstanden van één Ista-periode
+// De Overmolen betaalt geen gas: ruimten op haar naam, leegstand en haar deel van de gemeenschappelijke ruimten tellen niet mee;
+// het volledige bedrag gaat naar de huurders, naar hun eigen Ista-verbruik (gemeenschappelijke meters: huurders aanwezig, naar m²)
+const OVM = 'De Overmolen';
 function istaW(pk, A, B) {
   const P = dnum(B) - dnum(A) + 1, w = {};
   for (const m of Object.values(S.meters)) {
     const r = roomOf(m.room), u = Number(rd(m, pk)?.units) || 0; if (!r || !u) continue;
-    if (r.use === 'Verhuurbaar') { let used = 0; for (const [o, d] of Object.entries(orgDays(r, A, B))) { w[o] = (w[o] || 0) + u * d / P; used += d; } if (used < P) w['De Overmolen'] = (w['De Overmolen'] || 0) + u * (P - used) / P; }
-    else for (const [o, s] of Object.entries(presentShares(A, B, false))) w[o] = (w[o] || 0) + u * s / P;
+    if (r.use === 'Verhuurbaar') { for (const [o, d] of Object.entries(orgDays(r, A, B))) if (o !== OVM) w[o] = (w[o] || 0) + u * d / P; }
+    else for (const [o, s] of Object.entries(presentShares(A, B, false, true))) if (o !== OVM) w[o] = (w[o] || 0) + u * s / P;
   }
   return w;
 }
@@ -572,6 +575,9 @@ function weights(key, A, B, org) {
   if (key === KEYS[1]) {   // per Ista-periode die de kost overlapt: verbruik van die periode, gewogen naar het aantal dagen
     const segs = istaSegs(A, B); if (!segs.length) return { [WAIT]: 1 };   // nog geen Ista-verbruik ingevuld: niet verdelen
     for (const g of segs) { const ws = istaW(g.p.pkey, g.a, g.b), T = Object.values(ws).reduce((x, y) => x + y, 0), d = dnum(g.b) - dnum(g.a) + 1; if (T > 0) for (const [o, v] of Object.entries(ws)) w[o] = (w[o] || 0) + d * v / T; }
+    if (Object.values(w).reduce((a, b) => a + b, 0) > 0) return w;
+    // geen verbruik bij huurders: terugval op bezette m² (zonder De Overmolen); niemand aanwezig → wachten
+    for (const [o, s] of Object.entries(presentShares(A, B, false, true))) if (o !== OVM) w[o] = (w[o] || 0) + s;
     return Object.values(w).reduce((a, b) => a + b, 0) > 0 ? w : { [WAIT]: 1 };
   }
   if (key === KEYS[6] || key === KEYS[1]) {   // bezette m²: alles over wie er die dag is (naar m²); ruimten op naam van De Overmolen / leegstand betalen niets. Ook terugval voor Ista zonder gekoppelde meters
