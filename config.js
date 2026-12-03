@@ -12,5 +12,6 @@ window.LK_CONFIG = {
     reads: "LK_IstaStanden", corr: "LK_Correcties", ixs: "OVM_Indexaties"
   },
   building: "Lakenhuis",                          // naam in de gedeelde lijst OVM_Indexaties (kolom Gebouw)
-  importFolder: "Lakenhuis/Imports"                // map voor originele importbestanden (Exact)
+  importFolder: "Lakenhuis/Imports",                // map voor originele importbestanden (Exact)
+  toegang: { locatie: "LAKENSESTRAAT 76" }                 // pagina's Toegang en Werk (alleen lezen): locatie zoals in Toegang Beheer en de meldingen
 };

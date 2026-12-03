@@ -74,6 +74,7 @@
   const toSp = (kind, o) => { const f = {}; for (const [a, s] of Object.entries(MAP[kind])) if (a in o) f[s] = DK[kind]?.[s] ? (o[a] ? o[a] + 'T12:00:00Z' : null) : (o[a] === '' && /M2|Verbruik|Stand|kost|Eenheden|Huur|Aantal|Bedrag|Lijnen|Nieuw|Gewijzigd|Verwijderd/.test(s) ? null : o[a]); return f; };
 
   const API = {
+    async get(path) { return g(path); },             // alleen lezen, o.a. voor toegang.js (andere SharePoint-site)
     async login() {
       await ready;
       if (IS_POPUP) return new Promise(() => {});          // dit is het aanmeld-pop-upvenster: niets doen, MSAL sluit het zelf
