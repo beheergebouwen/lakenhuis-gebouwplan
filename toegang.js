@@ -112,7 +112,8 @@
     return (WERK || []).filter(w => (!t || w.team === t) && (!s || (s === 'open' ? !AF.test(w.status) : w.status === s)) && (!q || [w.titel, w.oms, w.org, w.ver, w.status].join(' ').toLowerCase().includes(q)));
   }
   function toonWerk() {
-    const sel = $('#wkStatus'), cur = sel.value, st = [...new Set((WERK || []).map(w => w.status).filter(Boolean))].sort();
+    const VAST = ['Nieuw', 'Bezig', 'In behandeling', 'Wachten op externe partij', 'Afgerond'];
+    const sel = $('#wkStatus'), cur = sel.value, st = [...VAST, ...[...new Set((WERK || []).map(w => w.status).filter(Boolean))].filter(s => !VAST.includes(s)).sort()];
     sel.innerHTML = '<option value="">Alle statussen</option><option value="open">Nog niet afgerond</option>' + st.map(s => `<option ${s === cur ? 'selected' : ''}>${esc(s)}</option>`).join('');
     if (cur) sel.value = cur;
     const all = WERK || [], open = all.filter(w => !AF.test(w.status));
